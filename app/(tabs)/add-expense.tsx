@@ -100,7 +100,7 @@ export default function AddExpenseScreen() {
             <Input
               label="Amount (₹)"
               placeholder="0.00"
-              keyboardType="decimal-pad"
+              keyboardType="numeric"
               value={amount}
               onChangeText={setAmount}
               error={errors.amount}
