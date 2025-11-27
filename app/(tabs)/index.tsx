@@ -1,11 +1,12 @@
 import { CustomAlert } from '@/components/CustomAlert';
 import { ExpenseCard } from '@/components/ExpenseCard';
+import { PieChart } from '@/components/PieChart';
 import { useExpenses } from '@/context/ExpenseContext';
 import { useCustomAlert } from '@/hooks/useCustomAlert';
 import { Category, CATEGORY_COLORS, CATEGORY_ICONS } from '@/types/expense';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Modal, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function HomeScreen() {
   const { expenses, getTotalSpending, getSpendingByCategory, isLoading, clearAllExpenses } = useExpenses();
@@ -13,6 +14,9 @@ export default function HomeScreen() {
   const [showScanner, setShowScanner] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
+  const [currentBalance, setCurrentBalance] = useState(0);
+  const [showBalanceInput, setShowBalanceInput] = useState(false);
+  const [balanceInput, setBalanceInput] = useState('');
 
   const recentExpenses = expenses.slice(0, 5);
   const totalSpending = getTotalSpending();
@@ -46,6 +50,24 @@ export default function HomeScreen() {
       },
       onCancel: () => {},
     });
+  };
+
+  const handleAddBalance = () => {
+    const amount = parseFloat(balanceInput);
+    if (!isNaN(amount) && amount > 0) {
+      setCurrentBalance(currentBalance + amount);
+      setBalanceInput('');
+      setShowBalanceInput(false);
+    }
+  };
+
+  const handleSubtractBalance = () => {
+    const amount = parseFloat(balanceInput);
+    if (!isNaN(amount) && amount > 0) {
+      setCurrentBalance(currentBalance - amount);
+      setBalanceInput('');
+      setShowBalanceInput(false);
+    }
   };
 
   const openScanner = async () => {
@@ -203,22 +225,13 @@ export default function HomeScreen() {
                 </TouchableOpacity>
               )}
             </View>
-            <View style={styles.categoryGrid}>
-              {categorySpending.map(({ category, amount }) => (
-                <View key={category} style={styles.categoryCard}>
-                  <View
-                    style={[
-                      styles.categoryIconContainer,
-                      { backgroundColor: CATEGORY_COLORS[category] + '20' },
-                    ]}
-                  >
-                    <Text style={styles.categoryIcon}>{CATEGORY_ICONS[category]}</Text>
-                  </View>
-                  <Text style={styles.categoryName}>{category}</Text>
-                  <Text style={styles.categoryAmount}>₹{amount.toFixed(2)}</Text>
-                </View>
-              ))}
-            </View>
+            <PieChart 
+              data={categorySpending.map(({ category, amount }) => ({
+                category,
+                amount,
+                percentage: (amount / totalSpending) * 100,
+              }))}
+            />
           </View>
         )}
 
@@ -236,6 +249,60 @@ export default function HomeScreen() {
               <Text style={styles.emptySubtext}>Tap the + tab to add your first expense</Text>
             </View>
           )}
+        </View>
+
+        {/* Current Balance */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Current Balance</Text>
+          <View style={styles.balanceCard}>
+            <View style={styles.balanceHeader}>
+              <Text style={styles.balanceLabel}>💰 Balance</Text>
+              <Text style={styles.balanceAmount}>₹{currentBalance.toFixed(2)}</Text>
+            </View>
+            
+            {showBalanceInput ? (
+              <View style={styles.balanceInputContainer}>
+                <TextInput
+                  style={styles.balanceInput}
+                  placeholder="Enter amount"
+                  placeholderTextColor="#999"
+                  keyboardType="numeric"
+                  value={balanceInput}
+                  onChangeText={setBalanceInput}
+                />
+                <View style={styles.balanceButtonRow}>
+                  <TouchableOpacity 
+                    style={[styles.balanceButton, styles.addButton]} 
+                    onPress={handleAddBalance}
+                  >
+                    <Text style={styles.balanceButtonText}>➕ Add</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[styles.balanceButton, styles.subtractButton]} 
+                    onPress={handleSubtractBalance}
+                  >
+                    <Text style={styles.balanceButtonText}>➖ Subtract</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    style={[styles.balanceButton, styles.cancelButton]} 
+                    onPress={() => {
+                      setShowBalanceInput(false);
+                      setBalanceInput('');
+                    }}
+                  >
+                    <Text style={styles.balanceButtonText}>✖ Cancel</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <TouchableOpacity 
+                style={styles.updateBalanceButton}
+                onPress={() => setShowBalanceInput(true)}
+              >
+                <Text style={styles.updateBalanceButtonText}>Update Balance</Text>
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
       </ScrollView>
 
@@ -479,5 +546,80 @@ const styles = StyleSheet.create({
   emptySubtext: {
     fontSize: 14,
     color: '#666',
+  },
+  balanceCard: {
+    backgroundColor: '#34C759',
+    borderRadius: 12,
+    padding: 20,
+    elevation: 2,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  balanceHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  balanceLabel: {
+    fontSize: 18,
+    fontWeight: '600',
+    color: '#FFF',
+  },
+  balanceAmount: {
+    fontSize: 28,
+    fontWeight: '700',
+    color: '#FFF',
+  },
+  balanceInputContainer: {
+    marginTop: 8,
+  },
+  balanceInput: {
+    backgroundColor: '#F5F7FA',
+    borderRadius: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    color: '#333',
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#DDD',
+  },
+  balanceButtonRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  balanceButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  addButton: {
+    backgroundColor: '#34C759',
+  },
+  subtractButton: {
+    backgroundColor: '#FF3B30',
+  },
+  cancelButton: {
+    backgroundColor: '#999',
+  },
+  balanceButtonText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  updateBalanceButton: {
+    backgroundColor: '#FFF',
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  updateBalanceButtonText: {
+    color: '#34C759',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
